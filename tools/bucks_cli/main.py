@@ -44,6 +44,10 @@ def _parser() -> argparse.ArgumentParser:
     b.add_argument("--time-limit", type=float, metavar="MINUTES",
                    help="stop cleanly after this long (exit code 3); run again to continue")
 
+    pc = sub.add_parser("precheck", help="compile only //bucks and patched Chromium sources")
+    pc.add_argument("profile", help="args profile in bucks-core/build/args, e.g. linux_ci")
+    pc.add_argument("--sccache", action="store_true", help="compile through sccache")
+
     v = sub.add_parser("version", help="show or change the pinned Chromium version")
     v_sub = v.add_subparsers(dest="action", required=True)
     v_sub.add_parser("show")
@@ -82,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "build":
         if not chromium.build(cfg, args.profile, args.target, args.sccache, args.time_limit):
             return 3
+    elif args.cmd == "precheck":
+        chromium.precheck(cfg, args.profile, args.sccache)
     elif args.cmd == "patches":
         return _patches(cfg, args)
     elif args.cmd == "branding":

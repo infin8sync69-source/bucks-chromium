@@ -11,7 +11,10 @@ jobs:
           repository: "${{ github.repository_owner }}/bucks-core"
           path: bucks-core
           ssh-key: "${{ secrets.BUCKS_CORE_DEPLOY_KEY }}"  # read-only deploy key of bucks-core
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: python3 -m unittest discover -s tests -v
         working-directory: bucks-chromium
+      - run: python3 tools/make_webui_resources.py --check
+        working-directory: bucks-core

@@ -146,6 +146,27 @@ class AllPatchesTest(unittest.TestCase):
         finally:
             fake.close()
 
+    def test_m1_patches_wire_bucks_ui_and_ntp(self):
+        fake = FakeChromium(only=[
+            "chrome/browser/ui/webui/BUILD.gn",
+            "chrome/browser/ui/webui/chrome_web_ui_configs.cc",
+            "chrome/browser/search/search.cc",
+            "chrome/app/chromium_strings.grd",
+        ])
+        try:
+            patches.apply_all(fake.src, fake.patches)
+            self.assertIn('"//bucks/browser/ui/webui",',
+                          (fake.src / "chrome/browser/ui/webui/BUILD.gn").read_text())
+            self.assertIn("bucks::RegisterBucksWebUIConfigs(map);",
+                          (fake.src / "chrome/browser/ui/webui/chrome_web_ui_configs.cc").read_text())
+            self.assertIn('GURL("chrome://bucks/")',
+                          (fake.src / "chrome/browser/search/search.cc").read_text())
+            grd = (fake.src / "chrome/app/chromium_strings.grd").read_text()
+            self.assertIn("About &amp;Bucks", grd)
+            self.assertIn("<ph name=\"PAGE_TITLE\">$1<ex>Google</ex></ph> - Bucks", grd)
+        finally:
+            fake.close()
+
     def test_root_build_file_pulls_in_bucks(self):
         if not (CORE / "patches" / patches.patch_name("BUILD.gn")).exists():
             self.skipTest("bucks-core has no root BUILD.gn patch")
@@ -154,6 +175,27 @@ class AllPatchesTest(unittest.TestCase):
             patches.apply_all(fake.src, fake.patches)
             gn_all = (fake.src / "BUILD.gn").read_text().split('group("gn_all")', 1)[1]
             self.assertIn('"//bucks",', gn_all.split("\n}\n", 1)[0])
+        finally:
+            fake.close()
+
+    def test_m1_patches_wire_bucks_ui_and_ntp(self):
+        fake = FakeChromium(only=[
+            "chrome/browser/ui/webui/BUILD.gn",
+            "chrome/browser/ui/webui/chrome_web_ui_configs.cc",
+            "chrome/browser/search/search.cc",
+            "chrome/app/chromium_strings.grd",
+        ])
+        try:
+            patches.apply_all(fake.src, fake.patches)
+            self.assertIn('"//bucks/browser/ui/webui",',
+                          (fake.src / "chrome/browser/ui/webui/BUILD.gn").read_text())
+            self.assertIn("bucks::RegisterBucksWebUIConfigs(map);",
+                          (fake.src / "chrome/browser/ui/webui/chrome_web_ui_configs.cc").read_text())
+            self.assertIn('GURL("chrome://bucks/")',
+                          (fake.src / "chrome/browser/search/search.cc").read_text())
+            grd = (fake.src / "chrome/app/chromium_strings.grd").read_text()
+            self.assertIn("About &amp;Bucks", grd)
+            self.assertIn("<ph name=\"PAGE_TITLE\">$1<ex>Google</ex></ph> - Bucks", grd)
         finally:
             fake.close()
 
@@ -197,6 +239,13 @@ class BuildTest(unittest.TestCase):
     def test_gn_args(self):
         self.assertEqual(chromium.gn_args("linux_debug", sccache=True),
                          'import("//bucks/build/args/linux_debug.gn")\ncc_wrapper = "sccache"')
+
+    def test_precheck_targets(self):
+        targets = chromium.precheck_targets(config.load())
+        self.assertEqual(targets[0], "bucks")
+        self.assertIn("../../chrome/browser/ui/webui/chrome_web_ui_configs.cc^", targets)
+        self.assertIn("../../chrome/browser/search/search.cc^", targets)
+        self.assertFalse(any(t.endswith(".gn^") or t.endswith(".grd^") for t in targets))
 
 
 class DoctorTest(unittest.TestCase):

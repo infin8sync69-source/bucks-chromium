@@ -169,15 +169,37 @@ def run_with_time_limit(cmd: list[str], cwd: Path, seconds: float | None, grace:
     return True
 
 
-def build(cfg: Config, profile: str, target: str | None, sccache: bool,
-          time_limit_min: float | None = None) -> bool:
-    """Builds a profile. Returns False if the time limit stopped it before the end."""
+def _gn_gen(cfg: Config, profile: str, sccache: bool) -> str:
+    """Validates profile, runs `gn gen`, and returns the output directory relative to src/."""
     if profile not in profiles(cfg):
         sys.exit(f"unknown profile {profile!r}; choose one of: {', '.join(profiles(cfg))}")
     _require("gn")
     _require("autoninja")
     out = f"out/{profile}"
     _run(["gn", "gen", out, f"--args={gn_args(profile, sccache)}"], cfg.src)
+    return out
+
+
+def precheck_targets(cfg: Config) -> list[str]:
+    """Ninja targets for `./bucks precheck`: //bucks plus each patched C++/ObjC++ source."""
+    targets = ["bucks"]
+    for patch in patches.list_patches(cfg.patches_dir):
+        target = patches.target_of(patch)
+        if Path(target).suffix in {".cc", ".cpp", ".mm"}:
+            targets.append(f"../../{target}^")
+    return targets
+
+
+def precheck(cfg: Config, profile: str, sccache: bool = False) -> None:
+    """Compiles only //bucks and patched Chromium sources to catch C++ errors early."""
+    out = _gn_gen(cfg, profile, sccache)
+    _run(["autoninja", "-C", out, *precheck_targets(cfg)], cfg.src)
+
+
+def build(cfg: Config, profile: str, target: str | None, sccache: bool,
+          time_limit_min: float | None = None) -> bool:
+    """Builds a profile. Returns False if the time limit stopped it before the end."""
+    out = _gn_gen(cfg, profile, sccache)
     target = target or TARGETS.get(profile.split("_")[0], "chrome")
     seconds = time_limit_min * 60 if time_limit_min is not None else None
     # bucks-core's patches/BUILD.gn.patch adds //bucks to Chromium's gn_all group, so the

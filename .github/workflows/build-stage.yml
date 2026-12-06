@@ -62,6 +62,7 @@ jobs:
           repository: "${{ github.repository_owner }}/bucks-core"
           path: bucks-core
           ssh-key: "${{ secrets.BUCKS_CORE_DEPLOY_KEY }}"  # read-only deploy key of bucks-core
+          ref: ${{ github.ref_name }}
 
       - name: Move both repos to the large disk and install depot_tools
         run: |
@@ -132,6 +133,11 @@ jobs:
       # ---- every stage: build until shortly before the time limit ----------------------------------
       - name: Install build dependencies
         run: sudo "$WORK/bucks-chromium/src/build/install-build-deps.sh" --no-prompt
+
+      - name: Precheck Bucks targets and patched Chromium files
+        if: inputs.stage == 1
+        working-directory: /mnt/bucks/bucks-chromium
+        run: ./bucks precheck "$PROFILE"
 
       - name: Build
         id: build
