@@ -152,6 +152,8 @@ class AllPatchesTest(unittest.TestCase):
             "chrome/browser/ui/webui/chrome_web_ui_configs.cc",
             "chrome/browser/search/search.cc",
             "chrome/app/chromium_strings.grd",
+            "components/components_chromium_strings.grd",
+            "chrome/browser/themes/theme_service.cc",
         ])
         try:
             patches.apply_all(fake.src, fake.patches)
@@ -164,6 +166,12 @@ class AllPatchesTest(unittest.TestCase):
             grd = (fake.src / "chrome/app/chromium_strings.grd").read_text()
             self.assertIn("About &amp;Bucks", grd)
             self.assertIn("<ph name=\"PAGE_TITLE\">$1<ex>Google</ex></ph> - Bucks", grd)
+            cgrd = (fake.src / "components/components_chromium_strings.grd").read_text()
+            self.assertIn("Bucks logo", cgrd)
+            self.assertIn("You're viewing a secure Bucks page", cgrd)
+            ts = (fake.src / "chrome/browser/themes/theme_service.cc").read_text()
+            self.assertIn("SkColorSetRGB(0x81, 0x1F, 0xF0)", ts)
+            self.assertIn("kUserColorThemeID", ts)
         finally:
             fake.close()
 
@@ -175,27 +183,6 @@ class AllPatchesTest(unittest.TestCase):
             patches.apply_all(fake.src, fake.patches)
             gn_all = (fake.src / "BUILD.gn").read_text().split('group("gn_all")', 1)[1]
             self.assertIn('"//bucks",', gn_all.split("\n}\n", 1)[0])
-        finally:
-            fake.close()
-
-    def test_m1_patches_wire_bucks_ui_and_ntp(self):
-        fake = FakeChromium(only=[
-            "chrome/browser/ui/webui/BUILD.gn",
-            "chrome/browser/ui/webui/chrome_web_ui_configs.cc",
-            "chrome/browser/search/search.cc",
-            "chrome/app/chromium_strings.grd",
-        ])
-        try:
-            patches.apply_all(fake.src, fake.patches)
-            self.assertIn('"//bucks/browser/ui/webui",',
-                          (fake.src / "chrome/browser/ui/webui/BUILD.gn").read_text())
-            self.assertIn("bucks::RegisterBucksWebUIConfigs(map);",
-                          (fake.src / "chrome/browser/ui/webui/chrome_web_ui_configs.cc").read_text())
-            self.assertIn('GURL("chrome://bucks/")',
-                          (fake.src / "chrome/browser/search/search.cc").read_text())
-            grd = (fake.src / "chrome/app/chromium_strings.grd").read_text()
-            self.assertIn("About &amp;Bucks", grd)
-            self.assertIn("<ph name=\"PAGE_TITLE\">$1<ex>Google</ex></ph> - Bucks", grd)
         finally:
             fake.close()
 
@@ -245,6 +232,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(targets[0], "bucks")
         self.assertIn("../../chrome/browser/ui/webui/chrome_web_ui_configs.cc^", targets)
         self.assertIn("../../chrome/browser/search/search.cc^", targets)
+        self.assertIn("../../chrome/browser/themes/theme_service.cc^", targets)
         self.assertFalse(any(t.endswith(".gn^") or t.endswith(".grd^") for t in targets))
 
 
